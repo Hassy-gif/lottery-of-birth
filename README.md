@@ -17,6 +17,17 @@ About 134 million babies are born every year, and none of them choose where. Pre
 | Backend | Python + FastAPI, deployed on Render |
 | Data | World Bank Open Data API |
 
+## Observability
+Every API request can be traced from the browser to the backend:
+- **Request IDs:** the frontend creates a unique ID for each call and sends it in an `X-Request-ID` header. The backend logs it and returns it, and error messages show a short Error ID that can be searched in the logs.
+- **Structured logs:** the backend writes one JSON line per request with the request ID, path, status code and response time. No IP addresses or personal data are logged.
+- **Clear errors:** the app shows a different message for an invalid life link, a server error, and a server that can't be reached.
+- **Datadog APM:** running the backend with `ddtrace-run` sends traces to Datadog, and each log line includes its `dd.trace_id` so logs and traces link together.
+
+![A Datadog APM trace of a request to /api/born](docs/datadog-trace.png)
+
+**What I learned:** the first time I tested this, an error that looked like "Couldn't reach the server" was really the browser rejecting a request from the wrong origin (CORS). The logs showed the rejected preflight requests right away. Tracing locally also showed that rolling a life takes only a few milliseconds on the server, so any slowness users feel comes from the network or the server starting up, not the simulation code.
+
 ## Security
 - **CORS allowlist:** the API only accepts browser requests from this site, configured with an environment variable.
 - **Input validation:** life IDs are checked against a strict pattern before use.
@@ -29,6 +40,9 @@ About 134 million babies are born every year, and none of them choose where. Pre
 # Backend
 cd backend && python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt && uvicorn main:app --reload
+
+# Optional: run with Datadog tracing (needs the Datadog Agent installed)
+DD_SERVICE=lottery-of-birth-api DD_ENV=local DD_LOGS_INJECTION=true ddtrace-run uvicorn main:app
 
 # Frontend (new terminal)
 cd frontend && npm install && npm run dev
