@@ -4,13 +4,25 @@ import os
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
+from observability import REQUEST_ID_HEADER, request_context, setup_logging
 from simulator import DATA, SEED_PATTERN, TOTAL_BIRTHS, new_seed, simulate
 
+setup_logging()
 app = FastAPI(title="Lottery of Birth API")
 
-# Only our own frontend may call this API from a browser.
+# Browsers only let our own frontend read responses from this API.
+# (CORS is a browser rule: it doesn't stop curl or scripts from calling the API.)
 origins = os.getenv("ALLOWED_ORIGINS", "http://localhost:5173").split(",")
-app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET"])
+# Logs every request. Added before CORS so CORS wraps it: even our 500 error
+# responses get CORS headers, so the browser can read the status and request ID.
+app.middleware("http")(request_context)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_methods=["GET"],
+    allow_headers=[REQUEST_ID_HEADER],   # let the frontend send its request ID
+    expose_headers=[REQUEST_ID_HEADER],  # let the frontend read it back
+)
 
 
 @app.get("/api/health")

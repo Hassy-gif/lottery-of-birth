@@ -9,6 +9,34 @@ const flag = (iso2) =>
     ? String.fromCodePoint(...[...iso2].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65))
     : "🌍";
 
+// Every API call gets its own ID, sent to the backend and logged on both sides,
+// so one failed request can be found in the browser console and in Render's logs.
+async function apiFetch(url) {
+  const requestId = crypto.randomUUID();
+  const start = performance.now();
+  try {
+    const res = await fetch(url, { headers: { "X-Request-ID": requestId } });
+    const ms = Math.round(performance.now() - start);
+    if (!res.ok) console.error("API error", { requestId, url, status: res.status, ms });
+    return { res, requestId };
+  } catch (err) {
+    // The request never got a response: network down, server asleep, or CORS blocked.
+    const ms = Math.round(performance.now() - start);
+    console.error("API unreachable", { requestId, url, ms, error: String(err) });
+    err.requestId = requestId;
+    throw err;
+  }
+}
+
+// A different message for each kind of failure, plus a short ID to look up.
+function describeError(status, requestId) {
+  const ref = ` (Error ID: ${requestId.slice(0, 8)})`;
+  if (status === undefined) return `Couldn't reach the server. Try again in a moment.${ref}`;
+  if (status === 400) return `That life link isn't valid.${ref}`;
+  if (status === 404) return `We couldn't find that page on the server.${ref}`;
+  return `The server ran into a problem.${ref}`;
+}
+
 const pct = (v) => `${Math.min(v, 100).toFixed(0)}%`;
 const COMPARE = [
   ["Life expectancy", "life_expectancy", (v) => `${v.toFixed(0)} years`],
@@ -30,7 +58,10 @@ export default function App() {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    fetch(`${API}/api/stats`).then((r) => r.json()).then(setStats).catch(() => {});
+    apiFetch(`${API}/api/stats`)
+      .then(({ res }) => (res.ok ? res.json() : null))
+      .then((data) => data && setStats(data))
+      .catch(() => {});
     const seed = new URLSearchParams(window.location.search).get("life");
     if (seed) load(`${API}/api/life/${encodeURIComponent(seed)}`);
   }, []);
@@ -48,14 +79,21 @@ export default function App() {
     setShown(0);
     setCopied(false);
     try {
-      const [res] = await Promise.all([fetch(url), new Promise((r) => setTimeout(r, 1800))]);
-      if (!res.ok) throw new Error("bad response");
+      const [{ res, requestId }] = await Promise.all([
+        apiFetch(url),
+        new Promise((r) => setTimeout(r, 1800)), // keep the "rolling" animation
+      ]);
+      if (!res.ok) {
+        setError(describeError(res.status, requestId));
+        setStage("intro");
+        return;
+      }
       const data = await res.json();
       setLife(data);
       window.history.replaceState(null, "", `?life=${data.seed}`);
       setStage("life");
-    } catch {
-      setError("Couldn't reach the server. Is the backend running?");
+    } catch (err) {
+      setError(describeError(undefined, err.requestId || "unknown0"));
       setStage("intro");
     }
   }
