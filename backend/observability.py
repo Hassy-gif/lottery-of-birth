@@ -33,6 +33,13 @@ class JsonFormatter(logging.Formatter):
             "message": record.getMessage(),
         }
         entry.update(getattr(record, "fields", {}))
+        # When Datadog tracing is on (DD_LOGS_INJECTION=true), ddtrace adds the
+        # current trace and span IDs to each record. Including them links every
+        # log line to its trace in Datadog.
+        for key in ("dd.trace_id", "dd.span_id", "dd.service", "dd.env", "dd.version"):
+            value = getattr(record, key, None)
+            if value not in (None, "", "0"):
+                entry[key] = value
         if record.exc_info:
             entry["error"] = self.formatException(record.exc_info)
         return json.dumps(entry)
