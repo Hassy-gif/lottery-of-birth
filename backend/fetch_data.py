@@ -15,6 +15,8 @@ INDICATORS = {
     "electricity": "EG.ELC.ACCS.ZS",           # % with electricity
     "internet": "IT.NET.USER.ZS",              # % using the internet
     "extreme_poverty": "SI.POV.DDAY",          # % in extreme poverty
+    "fertility": "SP.DYN.TFRT.IN",             # average number of kids per woman
+    "unemployment": "SL.UEM.TOTL.ZS",          # % of workers who can't find a job
 }
 REQUIRED = ["population", "birth_rate", "under5_mortality", "life_expectancy"]
 
@@ -34,6 +36,9 @@ def main():
             "name": c["name"],
             "region": c["region"]["value"].strip(),
             "income_level": c["incomeLevel"]["value"],
+            # Capital city coordinates, used by the globe to fly to the country
+            "lat": float(c["latitude"]) if c.get("latitude") else None,
+            "lng": float(c["longitude"]) if c.get("longitude") else None,
         }
         for c in meta
         if c["region"]["id"] != "NA"  # skip aggregates like "World" or "Europe"

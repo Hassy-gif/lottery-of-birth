@@ -1,13 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import "./App.css";
+import Globe from "./Globe.jsx";
+import Stork from "./Stork.jsx";
+import Scene, { sceneDuration } from "./Scenes.jsx";
+import MiniGame from "./MiniGame.jsx";
+import { lifeScript, lifeScore } from "./engine.js";
+import { confetti, isMuted, playRegionMusic, setCountryVoice, setMuted, sfx, speak, speakWithGreeting, startMusic } from "./effects.js";
+import {
+  COMPARE, INTRO_LINES, SPIN_LINES, WAKE_LINE, arrivalLine, flag, loadPassport, luckLabel, luckScore, makeLooks,
+  oneIn, quip, rarity, rarityLine, stampPassport,
+} from "./game.js";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
-
-// Turns a country code like "BD" into its flag emoji.
-const flag = (iso2) =>
-  iso2 && /^[A-Z]{2}$/.test(iso2)
-    ? String.fromCodePoint(...[...iso2].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65))
-    : "🌍";
 
 // Every API call gets its own ID, sent to the backend and logged on both sides,
 // so one failed request can be found in the browser console and in Render's logs.
@@ -37,150 +41,460 @@ function describeError(status, requestId) {
   return `The server ran into a problem.${ref}`;
 }
 
-const pct = (v) => `${Math.min(v, 100).toFixed(0)}%`;
-const COMPARE = [
-  ["Life expectancy", "life_expectancy", (v) => `${v.toFixed(0)} years`],
-  ["Children who die before age 5", "under5_mortality", (v) => `${v.toFixed(0)} in 1,000`],
-  ["Average income (price-adjusted)", "gdp_per_capita", (v) => `$${Math.round(v).toLocaleString()}`],
-  ["Finish primary school", "primary_completion", pct],
-  ["Finish secondary school", "secondary_completion", pct],
-  ["Have electricity", "electricity", pct],
-  ["Use the internet", "internet", pct],
-  ["Live in extreme poverty", "extreme_poverty", pct],
+const hash = (str = "") => [...str].reduce((a, c) => a + c.charCodeAt(0), 0);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const STAT_INFO = [
+  ["money", "💰", "Money"],
+  ["happy", "😊", "Happy"],
+  ["health", "❤️", "Health"],
+  ["smarts", "🧠", "Smarts"],
 ];
 
 export default function App() {
-  const [stage, setStage] = useState("intro"); // intro -> rolling -> life
+  const [stage, setStage] = useState("intro"); // intro → rolling → reveal → play → summary
   const [life, setLife] = useState(null);
-  const [shown, setShown] = useState(0);
+  const [beat, setBeat] = useState(null); // what's on screen now: a scene, a choice or a mini-game
+  const [beatNo, setBeatNo] = useState(0);
+  const [result, setResult] = useState(null);
   const [stats, setStats] = useState(null);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [muted, setMutedState] = useState(isMuted());
+  const [passport, setPassport] = useState(loadPassport);
+  const [tick, setTick] = useState(0); // drives rotating stork lines
+  const [playing, setPlaying] = useState(true);
+  const [rollStart, setRollStart] = useState(0);
+  const [greeting, setGreeting] = useState("");
+  const [shared] = useState(() => {
+    const q = new URLSearchParams(window.location.search);
+    return q.get("life") && q.has("score") ? { seed: q.get("life"), score: Number(q.get("score")) || null } : null;
+  });
+  const [size] = useState(() => Math.min(window.innerWidth - 24, 380));
+  const lastTick = useRef(0);
+  const gen = useRef(null);
+  const unlocked = useRef([]);
 
   useEffect(() => {
     apiFetch(`${API}/api/stats`)
       .then(({ res }) => (res.ok ? res.json() : null))
       .then((data) => data && setStats(data))
       .catch(() => {});
-    const seed = new URLSearchParams(window.location.search).get("life");
-    if (seed) load(`${API}/api/life/${encodeURIComponent(seed)}`);
   }, []);
 
-  // Reveal the life one event at a time.
   useEffect(() => {
-    if (stage !== "life" || !life || shown >= life.events.length) return;
-    const t = setTimeout(() => setShown((s) => s + 1), 1100);
+    const id = setInterval(() => setTick((t) => t + 1), 2600);
+    return () => clearInterval(id);
+  }, []);
+
+  const looks = useMemo(() => (life ? makeLooks(life.seed, life.sex, life.country.region) : null), [life]);
+
+  // Move the life forward. `input` is the choice index or mini-game score, if any.
+  function advance(input) {
+    const { value, done } = gen.current.next(input);
+    if (done) {
+      setResult(value);
+      setStage("summary");
+      sfx.tada();
+      confetti(lifeScore(value.stats) >= 70 ? 220 : 120);
+      return;
+    }
+    setBeat(value);
+    setBeatNo((n) => n + 1);
+    if (value.kind === "scene") {
+      if (value.event.good) unlocked.current.push(value.event);
+      value.event.good === false ? sfx.soft() : sfx.pop();
+    } else {
+      sfx.click();
+    }
+  }
+
+  // Scenes play by themselves; choices and mini-games wait for you.
+  useEffect(() => {
+    if (stage !== "play" || !playing || beat?.kind !== "scene") return;
+    const t = setTimeout(() => advance(), sceneDuration(beat.event));
     return () => clearTimeout(t);
-  }, [stage, life, shown]);
+  }, [stage, playing, beat, beatNo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function load(url) {
+    sfx.whoosh();
+    startMusic("pop");
     setError("");
-    setStage("rolling");
-    setShown(0);
+    setLife(null);
+    setBeat(null);
+    setResult(null);
     setCopied(false);
+    setPlaying(true);
+    unlocked.current = [];
+    setStage("rolling");
+    setRollStart(Date.now());
     try {
-      const [{ res, requestId }] = await Promise.all([
-        apiFetch(url),
-        new Promise((r) => setTimeout(r, 1800)), // keep the "rolling" animation
-      ]);
+      const [{ res, requestId }] = await Promise.all([apiFetch(url), wait(1400)]); // always spin a little
       if (!res.ok) {
         setError(describeError(res.status, requestId));
         setStage("intro");
         return;
       }
       const data = await res.json();
-      setLife(data);
-      window.history.replaceState(null, "", `?life=${data.seed}`);
-      setStage("life");
+      window.history.replaceState(null, "", window.location.pathname); // a refresh starts a fresh life
+      setLife(data); // the globe now flies to the country and calls onArrive
     } catch (err) {
       setError(describeError(undefined, err.requestId || "unknown0"));
       setStage("intro");
     }
   }
 
-  async function share() {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      setCopied(true);
-    } catch {
-      setError("Couldn't copy. Copy the link from the address bar instead.");
+  function onArrive() {
+    const r = rarity(life.birth_chance_percent);
+    sfx.tada();
+    confetti(r.key === "legendary" || r.key === "epic" ? 260 : 140);
+    setPassport(stampPassport(life.country));
+    setGreeting(setCountryVoice(life.country, life.sex)); // Stella's accent + hello for this country
+    playRegionMusic(life.country.region); // music in the style of this part of the world
+    setTimeout(() => setStage("reveal"), 500);
+  }
+
+  function onTick() {
+    const now = performance.now();
+    if (now - lastTick.current > 40) {
+      lastTick.current = now;
+      sfx.tick();
     }
   }
 
-  const bornAgain = () => load(`${API}/api/born`);
-  const done = life && shown >= life.events.length;
+  function startLife() {
+    gen.current = lifeScript(life);
+    setStage("play");
+    advance();
+  }
+
+  async function share() {
+    const score = result ? lifeScore(result.stats) : "";
+    const url = `${window.location.origin}${window.location.pathname}?life=${life.seed}&score=${score}`;
+    const text = `I was born in ${life.country.name} and got a life score of ${score}. Same luck, your choices: can you beat me?`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "The Lottery of Birth", text, url });
+      } else {
+        await navigator.clipboard.writeText(`${text} ${url}`);
+        setCopied(true);
+      }
+    } catch {
+      /* share sheet closed */
+    }
+  }
+
+  function toggleMute() {
+    setMuted(!muted);
+    setMutedState(!muted);
+  }
+
+  const roll = () => load(`${API}/api/born`);
+  const totalCountries = stats?.countries || 196;
+  const r = life ? rarity(life.birth_chance_percent) : null;
+
+  // What Stella says right now
+  const line = useMemo(() => {
+    if (stage === "intro") {
+      if (shared) return `Ready to be born? A friend also challenged you to beat their score${shared.score ? ` of ${shared.score}` : ""} in their life. 😏`;
+      const perDay = stats ? Math.round(stats.births_per_year / 365).toLocaleString() : "365,000";
+      return INTRO_LINES[Math.floor(tick / 2) % INTRO_LINES.length].replace("{perDay}", perDay);
+    }
+    if (stage === "rolling") {
+      if (life) return "Found a spot for you… 👀";
+      if (Date.now() - rollStart > 8000) return WAKE_LINE;
+      return SPIN_LINES[tick % SPIN_LINES.length];
+    }
+    if (stage === "reveal") return `${greeting ? `${greeting} ` : ""}${rarityLine(r, life.birth_chance_percent)}`;
+    if (stage === "play" && beat) {
+      if (beat.kind === "choice") return `${beat.prompt} Your call! 🤔`;
+      if (beat.kind === "minigame") return `${beat.title} ${beat.hint}`;
+      return quip(beat.event, hash(life.seed) + beatNo) || beat.event.title;
+    }
+    if (stage === "summary") return "What a life! Want to see where you land next time? 🌍";
+    return "";
+  }, [stage, tick, life, beat, beatNo, stats, shared, rollStart, r, greeting]);
+
+  // Stella reads her lines out loud (except the rotating intro lines, which change too often)
+  useEffect(() => {
+    if (stage === "reveal") speakWithGreeting(rarityLine(r, life.birth_chance_percent));
+    else if (stage !== "intro" && stage !== "rolling") speak(line);
+  }, [line, stage]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const globeMode = stage === "intro" ? "idle" : stage === "rolling" && !life ? "spin" : "seek";
+  const age = beat?.kind === "scene" ? beat.event.age : beat?.age;
+  const shownStats = stage === "summary" ? result?.stats : beat?.kind === "scene" ? beat.event.stats : beat?.stats;
 
   return (
-    <main>
-      {stage === "intro" && (
-        <section className="intro">
-          <h1>The Lottery of Birth</h1>
-          <p>
-            About {stats ? stats.births_per_year.toLocaleString() : "134 million"} babies are born every year.
-            None of them choose where.
-          </p>
-          <p className="muted">Press the button. You'll be born somewhere on Earth, with the real odds of that place.</p>
-          <button onClick={bornAgain}>Be born</button>
-          {error && <p className="error">{error}</p>}
-        </section>
-      )}
+    <div className="app">
+      <div className="stars" aria-hidden="true" />
+      <header className="topbar">
+        <div className="logo">🌍 Lottery of Birth</div>
+        <div className="topbar-right">
+          <span className="chip" title="Countries you've been born in">🛂 {passport.length}/{totalCountries}</span>
+          <button className="icon-btn" onClick={toggleMute} aria-label={muted ? "Turn sound on" : "Turn sound off"}>
+            {muted ? "🔇" : "🔊"}
+          </button>
+        </div>
+      </header>
 
-      {stage === "rolling" && (
-        <section className="rolling">
-          <div className="globe">🌍</div>
-          <p>Rolling the dice of birth…</p>
-        </section>
-      )}
+      <main>
+        <div className={`globe-wrap ${stage === "play" ? "hidden" : stage === "reveal" || stage === "summary" ? "small" : ""}`} style={{ "--size": `${size}px` }}>
+          <Globe mode={globeMode} target={life?.country} onArrive={onArrive} onTick={onTick} size={size} />
+        </div>
 
-      {stage === "life" && life && (
-        <section>
-          <header className="reveal">
-            <div className="flag">{flag(life.country.iso2)}</div>
-            <h2>You are born in {life.country.name}</h2>
-            <p className="muted">
-              A {life.sex} · {life.country.region} · {life.birth_chance_percent}% of the world's babies are born here
+        {stage === "play" && shownStats && <StatsBar stats={shownStats} fx={beat?.kind === "scene" ? beat.event.fx : null} beatNo={beatNo} />}
+
+        <Stork line={line} mood={stage === "rolling" ? "fly" : stage === "reveal" ? "happy" : "idle"} carrying={stage === "rolling"} />
+
+        {stage === "intro" && (
+          <section className="panel intro">
+            <h1>The Lottery of Birth</h1>
+            <p>
+              About <b>{stats ? stats.births_per_year.toLocaleString() : "134 million"}</b> babies are born every year.
+              None of them choose where. Spin the globe, then live your whole life: make choices, play mini-games, and see how far you get.
             </p>
-          </header>
+            <button className="big-btn" onClick={roll}>🌍 Be born</button>
+            {shared && (
+              <button className="big-btn secondary small-btn" onClick={() => load(`${API}/api/life/${encodeURIComponent(shared.seed)}`)}>
+                ⚔️ Or play your friend's life
+              </button>
+            )}
+            <p className="fine">Real data from the World Bank for {totalCountries} countries.</p>
+            {error && <p className="error">{error}</p>}
+          </section>
+        )}
 
-          <ol className="timeline">
-            {life.events.slice(0, shown).map((e, i) => (
-              <li key={i} className={e.good === true ? "good" : e.good === false ? "bad" : ""}>
-                <span className="age">Age {e.age}</span>
-                <span>{e.text}</span>
-              </li>
-            ))}
-          </ol>
+        {stage === "rolling" && (
+          <section className="panel rolling">
+            <p className="rolling-text">{life ? "Landing…" : "Spinning the globe…"}</p>
+          </section>
+        )}
 
-          {done && (
-            <>
-              {life.compare && (
-                <table>
-                  <thead>
-                    <tr><th></th><th>{life.country.name}</th><th>{life.compare.name}</th></tr>
-                  </thead>
-                  <tbody>
-                    {COMPARE.map(([label, key, f]) =>
-                      life.stats[key] != null && life.compare.stats[key] != null ? (
-                        <tr key={key}>
-                          <td>{label}</td>
-                          <td>{f(life.stats[key])}</td>
-                          <td>{f(life.compare.stats[key])}</td>
-                        </tr>
-                      ) : null
-                    )}
-                  </tbody>
-                </table>
-              )}
-              <div className="actions">
-                <button onClick={bornAgain}>Be born again</button>
-                <button className="secondary" onClick={share}>{copied ? "Link copied!" : "Share this life"}</button>
-              </div>
-              <p className="source">Data: World Bank. Each life is a simulation using the real odds of where you're born.</p>
-            </>
-          )}
-          {error && <p className="error">{error}</p>}
-        </section>
+        {stage === "reveal" && life && (
+          <section className="panel reveal">
+            <div className={`rarity rarity-${r.key}`}>★ {r.label} birth · 1 in {oneIn(life.birth_chance_percent)}</div>
+            <div className="scene-wrap"><Scene event={{ type: "born", title: "You are born" }} ctx={looks} /></div>
+            <h2 className="its-a">{arrivalLine(life.sex)}</h2>
+            <p className="welcome">
+              Welcome to <b>{life.country.name}</b> {flag(life.country.iso2)}
+            </p>
+            <p className="fine">{life.country.region}</p>
+            <button className="big-btn" onClick={startLife}>🎬 Start your life</button>
+          </section>
+        )}
+
+        {stage === "play" && beat && (
+          <section className="panel story">
+            <div className="movie-top">
+              <span className="movie-flag">{flag(life.country.iso2)} {life.country.name}</span>
+              {age != null && <span className="age-chip">Age {age}</span>}
+            </div>
+
+            {beat.kind === "scene" && (
+              <>
+                <button key={beatNo} className="scene-wrap scene-btn" onClick={() => advance()} aria-label="Next scene">
+                  <Scene event={beat.event} ctx={looks} />
+                  <div className="scene-title">{beat.event.icon} {beat.event.title}</div>
+                </button>
+                <div className="timebar">
+                  <div key={beatNo} className="timebar-fill"
+                    style={{ animationDuration: `${sceneDuration(beat.event)}ms`, animationPlayState: playing ? "running" : "paused" }} />
+                </div>
+                <p className={`caption ${beat.event.good === true ? "good" : beat.event.good === false ? "tough" : ""}`}>{beat.event.text}</p>
+                <div className="controls">
+                  <button className="ctrl" onClick={() => setPlaying(!playing)}>{playing ? "⏸ Pause" : "▶ Play"}</button>
+                  <button className="ctrl" onClick={() => advance()}>⏭ Next</button>
+                </div>
+              </>
+            )}
+
+            {beat.kind === "choice" && (
+              <>
+                <div key={beatNo} className="scene-wrap">
+                  <Scene event={{ type: "choice", title: beat.prompt, age: beat.age, options: beat.options }} ctx={looks} />
+                  <div className="scene-title">🤔 Your choice</div>
+                </div>
+                <div className="choices">
+                  {beat.options.map((o, i) => (
+                    <button key={o.label} className="choice-btn" onClick={() => advance(i)}>
+                      <span className="choice-emoji">{o.emoji}</span>
+                      <b>{o.label}</b>
+                      <small>{o.hint}</small>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {beat.kind === "minigame" && (
+              <>
+                <div key={beatNo} className="scene-wrap">
+                  <MiniGame game={beat.game} onDone={(score) => advance(score)} />
+                  <div className="scene-title">🎮 {beat.title}</div>
+                </div>
+              </>
+            )}
+
+            {unlocked.current.length > 0 && (
+              <div className="unlocked">Unlocked: {unlocked.current.map((e, i) => <span key={i}>{e.icon}</span>)}</div>
+            )}
+          </section>
+        )}
+
+        {stage === "summary" && life && result && (
+          <Summary
+            life={life}
+            result={result}
+            unlocked={unlocked.current}
+            passport={passport}
+            total={totalCountries}
+            challengeScore={shared?.seed === life.seed ? shared.score : null}
+            onRoll={roll}
+            onShare={share}
+            copied={copied}
+          />
+        )}
+      </main>
+    </div>
+  );
+}
+
+// The four life stats, with little "+10" / "-5" pop-ups when they change.
+function StatsBar({ stats, fx, beatNo }) {
+  return (
+    <div className="statsbar">
+      {STAT_INFO.map(([key, icon, label]) => (
+        <div key={key} className="stat" title={label}>
+          <span className="stat-icon">{icon}</span>
+          <div className="stat-track"><div className={`stat-fill stat-${key}`} style={{ width: `${stats[key]}%` }} /></div>
+          {fx?.[key] ? (
+            <span key={`${beatNo}-${key}`} className={`stat-pop ${fx[key] > 0 ? "up" : "down"}`}>{fx[key] > 0 ? `+${fx[key]}` : fx[key]}</span>
+          ) : null}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Summary({ life, result, unlocked, passport, total, challengeScore, onRoll, onShare, copied }) {
+  const luck = luckScore(life.stats);
+  const label = luckLabel(luck);
+  const score = lifeScore(result.stats);
+  const f = result.facts;
+  const [shown, setShown] = useState(0);
+
+  // Count the life score up from 0, like a game results screen.
+  useEffect(() => {
+    let v = 0;
+    const id = setInterval(() => {
+      v = Math.min(score, v + 2);
+      setShown(v);
+      if (v >= score) clearInterval(id);
+    }, 20);
+    return () => clearInterval(id);
+  }, [score]);
+
+  const verdict = score - luck >= 10 ? "You beat the odds! 🚀" : score - luck <= -10 ? "Life got tough, but you lived it. 💪" : "You played the hand you were dealt. 🃏";
+  const rows = COMPARE.filter(([, key]) => life.stats[key] != null && life.compare?.stats[key] != null);
+
+  return (
+    <section className="panel summary">
+      <h2>🏆 Your Life Report Card</h2>
+      <p className="fine">
+        {flag(life.country.iso2)} {life.country.name} · {life.sex} · lived to {f.oldAge}
+      </p>
+
+      <div className="scores">
+        <div className="score-box">
+          <small>Birth luck</small>
+          <b>{luck}</b>
+          <span>{label.label}</span>
+        </div>
+        <div className="score-arrow">➜</div>
+        <div className="score-box main">
+          <small>Your life score</small>
+          <b>{shown}</b>
+          <span>{result.facts.rich ? "🏡 Legacy" : "🌅 Simple life"}</span>
+        </div>
+      </div>
+      <p className="verdict">{verdict}</p>
+      {challengeScore != null && (
+        <p className="challenge">{score > challengeScore ? `🥇 You beat your friend's ${challengeScore}!` : score === challengeScore ? `🤝 Tie with your friend: ${challengeScore}!` : `Your friend got ${challengeScore}. Rematch? 😤`}</p>
       )}
-    </main>
+
+      <div className="final-stats">
+        {STAT_INFO.map(([key, icon, name]) => (
+          <div key={key} className="final-stat">
+            <span>{icon} {name}</span>
+            <div className="stat-track big"><div className={`stat-fill stat-${key}`} style={{ width: `${result.stats[key]}%` }} /></div>
+            <b>{result.stats[key]}</b>
+          </div>
+        ))}
+      </div>
+
+      <div className="life-stats">
+        {f.salary != null && <div><b>${f.salary.toLocaleString()}</b><small>first salary</small></div>}
+        <div><b>{f.rejections}</b><small>job rejections</small></div>
+        <div><b>{f.married ? "💍" : "✈️"}</b><small>{f.married ? "married" : "solo"}</small></div>
+        <div><b>{f.kids}</b><small>kids</small></div>
+        <div><b>{f.grandkids}</b><small>grandkids</small></div>
+      </div>
+
+      {f.choices.length > 0 && (
+        <div className="badges">
+          <h4>Your choices</h4>
+          <div className="choice-list">{f.choices.map((c, i) => <span key={i}>{c}</span>)}</div>
+        </div>
+      )}
+
+      {unlocked.length > 0 && (
+        <div className="badges">
+          <h4>Unlocked</h4>
+          <div className="badge-row">
+            {unlocked.map((e, i) => (
+              <span key={i} className="badge" title={e.title}>
+                {e.icon}
+                <small>{e.title}</small>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {life.compare && rows.length > 0 && (
+        <div className="compare">
+          <h4>
+            {life.country.name} <span className="vs">vs</span> {life.compare.name}
+          </h4>
+          {rows.map(([name, key, fmt]) => {
+            const a = life.stats[key];
+            const b = life.compare.stats[key];
+            const max = key === "gdp_per_capita" ? Math.max(a, b) : key === "life_expectancy" ? 90 : 100;
+            return (
+              <div key={key} className="bar-row">
+                <div className="bar-label">{name}</div>
+                <div className="bar"><div className="fill you" style={{ width: `${Math.min(a / max, 1) * 100}%` }} /><span>{fmt(a)}</span></div>
+                <div className="bar"><div className="fill them" style={{ width: `${Math.min(b / max, 1) * 100}%` }} /><span>{fmt(b)}</span></div>
+              </div>
+            );
+          })}
+          <div className="legend"><span className="key you" /> {life.country.name} <span className="key them" /> {life.compare.name}</div>
+        </div>
+      )}
+
+      <div className="passport">
+        <h4>🛂 Your passport: {passport.length}/{total} countries</h4>
+        <div className="flags">{passport.map((c) => <span key={c.code} title={c.name}>{flag(c.iso2)}</span>)}</div>
+      </div>
+
+      <div className="actions">
+        <button className="big-btn" onClick={onRoll}>🌍 Be born again</button>
+        <button className="big-btn secondary" onClick={onShare}>{copied ? "✅ Copied!" : "⚔️ Challenge a friend"}</button>
+      </div>
+      <p className="fine source">
+        Data: World Bank. Where you're born, school, internet, jobs, kids and lifespan use your country's real numbers.
+        Love, surprises and mini-games are just for fun. It's a simplified game, not a prediction about any real person.
+      </p>
+    </section>
   );
 }

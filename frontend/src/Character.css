@@ -1,0 +1,31 @@
+/* Limbs turn around their joint (the point 0,0 of their group = hip or shoulder) */
+.stride-a, .stride-b, .swing-a, .swing-b, .arm-waving, .arm-hammering, .arm-cheer, .arm-cheer-l {
+  transform-box: view-box;
+  transform-origin: 0 0;
+}
+
+/* Walk cycle: legs and arms swing in opposite directions, body bobs twice per step */
+.stride-a { animation: stride 0.55s ease-in-out infinite alternate; }
+.stride-b { animation: stride 0.55s ease-in-out infinite alternate-reverse; }
+.swing-a { animation: arm-swing 0.55s ease-in-out infinite alternate-reverse; }
+.swing-b { animation: arm-swing 0.55s ease-in-out infinite alternate; }
+@keyframes stride { from { transform: rotate(-26deg); } to { transform: rotate(26deg); } }
+@keyframes arm-swing { from { transform: rotate(-24deg); } to { transform: rotate(24deg); } }
+.walk-bob { animation: walk-bob 0.275s ease-in-out infinite alternate; }
+@keyframes walk-bob { from { transform: translateY(0); } to { transform: translateY(-2.5px); } }
+
+/* Standing poses */
+.breathe { transform-box: fill-box; transform-origin: bottom center; animation: breathe 2.6s ease-in-out infinite; }
+@keyframes breathe { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.018); } }
+.arm-waving { animation: waving 0.35s ease-in-out infinite alternate; }
+@keyframes waving { from { transform: rotate(-18deg); } to { transform: rotate(14deg); } }
+.arm-hammering { animation: hammering 0.32s ease-in infinite alternate; }
+@keyframes hammering { from { transform: rotate(0deg); } to { transform: rotate(75deg); } }
+.arm-cheer, .arm-cheer-l { animation: cheer-shake 0.3s ease-in-out infinite alternate; }
+@keyframes cheer-shake { from { transform: rotate(-8deg); } to { transform: rotate(8deg); } }
+.jump { animation: jump 0.5s ease-in-out infinite alternate; }
+@keyframes jump { from { transform: translateY(0); } to { transform: translateY(-7px); } }
+
+/* Eyes blink every few seconds */
+.blink { transform-box: fill-box; transform-origin: center; animation: blink 4.2s infinite; }
+@keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }

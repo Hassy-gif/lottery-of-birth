@@ -2,18 +2,22 @@
 
 **Live demo:** https://lottery-of-birth-three.vercel.app
 
-About 134 million babies are born every year, and none of them choose where. Press one button and you're born somewhere on Earth, weighted by real birth data. Then you live a full life using the real odds of that country: surviving childhood, finishing school, getting electricity and internet, income, and how long you live.
+About 134 million babies are born every year, and none of them choose where. **Spin the globe** and you're born somewhere on Earth, weighted by real birth data. Then you **play your whole life** as an animated cartoon game: make choices, play mini-games, and see how far you get from the starting point you were dealt.
 
 ## How it works
-- **Real data:** a Python script pulls 10 indicators for 196 countries from the World Bank API (births, child mortality, life expectancy, income, schooling, electricity, internet, extreme poverty).
-- **Weighted by births, not population:** about 1 in 6 players is born in India, just like real babies.
-- **Life simulation:** each life event is a probability roll using that country's real rates, then the result is compared with life in the United States.
-- **Shareable lives without a database:** every life comes from a random seed, so the same link replays the exact same life.
+- **Real data:** a Python script pulls 12 indicators for 196 countries from the World Bank API (births, life expectancy, income, schooling, electricity, internet, extreme poverty, fertility, unemployment, plus each capital's coordinates).
+- **Weighted by births, not population:** about 1 in 6 players is born in India, just like real babies. A 3D globe (d3-geo + Natural Earth shapes) spins, slows down and zooms into your country.
+- **The life game:** a JavaScript generator plays your life chapter by chapter. Your country's real numbers set the odds (finishing school, getting online, job rejections from the unemployment rate, number of kids from the fertility rate, lifespan), and your choices nudge them: study or play, stay in school or work, confess your crush, start a business, save or travel.
+- **Life stats:** Money, Happiness, Health and Smarts start from your country's numbers and change after every chapter. The report card compares your **birth luck** (where you were born) with your **life score** (what you did with it).
+- **Mini-games:** a job interview, catching your first paycheck, and catching babies from the stork. Scores change outcomes.
+- **Cartoon scenes:** every chapter is an original SVG animation. Characters grow from toddler to grandparent, walk with a real walk cycle, and have skin tones and hairstyles common in their region.
+- **Stella the stork:** the narrator speaks with an accent matched to the country (browser text-to-speech), greets you in the local language, and plays original background music in the style of the region (made with the Web Audio API).
+- **Challenge a friend:** every life comes from a random seed. A challenge link gives a friend the exact same luck, so the only difference is their choices.
 
 ## Tech stack
 | Layer | Tech |
 |---|---|
-| Frontend | React + Vite, deployed on Vercel |
+| Frontend | React + Vite, SVG + CSS animations, d3-geo, Web Audio + Speech APIs, deployed on Vercel |
 | Backend | Python + FastAPI, deployed on Render |
 | Data | World Bank Open Data API |
 
@@ -51,6 +55,6 @@ cd frontend && npm install && npm run dev
 ## Roadmap
 - Global stats: where everyone has been born so far
 - Rate limiting on the API
-- More life events (marriage age, gender gaps, healthcare access)
+- Leaderboards for challenge links
 
-*Each life is a simplified simulation based on national averages. Real lives vary much more than any model.*
+*Each life is a simplified game based on national averages, not a prediction about any real person. Love, surprises and mini-games are just for fun.*
