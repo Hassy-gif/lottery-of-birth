@@ -410,14 +410,14 @@ function scene(event, ctx, arrived) {
           <Person x={120} y={192} look={me} pose="stand" mood={arrived ? "happy" : undefined} />
           {[...Array(n)].map((_, i) => (
             <g key={i} transform="translate(180 70) rotate(-12)">
-              <g className="stamp" style={{ animationDelay: `${0.6 + i * 1.3}s` }}>
+              <g className="stamp" style={{ animationDelay: `${0.6 + i * 1.8}s` }}>
                 <rect x="-62" y="-20" width="124" height="40" rx="8" fill="none" stroke="#e63946" strokeWidth="5" />
                 <text x="0" y="10" textAnchor="middle" fontSize="26" fontWeight="800" fill="#e63946">REJECTED</text>
               </g>
             </g>
           ))}
           <g transform="translate(180 70) rotate(-8)">
-            <g className="stamp-final" style={{ animationDelay: `${0.6 + n * 1.3}s` }}>
+            <g className="stamp-final" style={{ animationDelay: `${0.6 + n * 1.8}s` }}>
               <rect x="-58" y="-22" width="116" height="44" rx="8" fill="#e9fbe5" stroke="#2f9e44" strokeWidth="5" />
               <text x="0" y="11" textAnchor="middle" fontSize="28" fontWeight="800" fill="#2f9e44">HIRED!</text>
             </g>
@@ -621,7 +621,7 @@ export default function Scene({ event, ctx }) {
 
 // How long each scene plays in the movie (the job scene waits for all its stamps).
 export function sceneDuration(event) {
-  if (event.type === "job") return 4200 + (event.data?.rejections || 0) * 1300;
+  if (event.type === "job") return 4800 + (event.data?.rejections || 0) * 1800;
   if (event.type === "old") return 6500;
   return 5200;
 }

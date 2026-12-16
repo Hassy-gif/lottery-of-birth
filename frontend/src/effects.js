@@ -18,7 +18,10 @@ export function setMuted(m) {
   }
   if (m) {
     stopMusic();
+    song?.pause();
     window.speechSynthesis?.cancel();
+  } else if (song) {
+    song.play().catch(() => {});
   } else {
     startMusic(currentStyle);
   }
@@ -71,96 +74,6 @@ const EN_ACCENT = {
   GB: ["en-GB"], IE: ["en-IE", "en-GB"], AU: ["en-AU"], NZ: ["en-NZ", "en-AU"], SG: ["en-SG"], MY: ["en-SG"],
   PH: ["en-PH"], CA: ["en-CA", "en-US"], US: ["en-US"], JM: ["en-JM", "en-GB"],
 };
-// Main language per country, for the hello in the local language.
-const LANG_OF = {};
-const addLang = (lang, codes) => codes.split(" ").forEach((c) => (LANG_OF[c] = lang));
-addLang("es", "MX ES CO AR PE VE CL EC GT CU BO DO HN PY SV NI CR PA UY GQ");
-addLang("pt", "BR PT AO MZ GW CV ST TL");
-addLang("fr", "FR CD CI CM SN ML BF NE GN BJ TG MG HT TD BI CG GA CF DJ KM BE LU");
-addLang("de", "DE AT CH LI");
-addLang("it", "IT SM");
-addLang("nl", "NL SR");
-addLang("ru", "RU BY KZ KG TJ");
-addLang("uk", "UA");
-addLang("pl", "PL");
-addLang("tr", "TR");
-addLang("ar", "EG SA IQ MA DZ SD YE SY TN JO LY LB AE OM KW QA BH MR");
-addLang("fa", "IR AF");
-addLang("hi", "IN");
-addLang("ur", "PK");
-addLang("bn", "BD");
-addLang("ne", "NP");
-addLang("zh", "CN HK");
-addLang("ja", "JP");
-addLang("ko", "KR KP");
-addLang("vi", "VN");
-addLang("th", "TH");
-addLang("id", "ID");
-addLang("ms", "MY BN");
-addLang("fil", "PH");
-addLang("sw", "TZ KE");
-addLang("am", "ET");
-addLang("he", "IL");
-addLang("el", "GR CY");
-addLang("sv", "SE");
-addLang("nb", "NO");
-addLang("da", "DK");
-addLang("fi", "FI");
-addLang("cs", "CZ");
-addLang("sk", "SK");
-addLang("ro", "RO MD");
-addLang("hu", "HU");
-addLang("bg", "BG");
-addLang("sr", "RS");
-addLang("hr", "HR");
-addLang("uz", "UZ");
-addLang("az", "AZ");
-
-const GREETINGS = {
-  es: (g) => `¡Hola! ¡${g ? "Bienvenida" : "Bienvenido"} al mundo!`,
-  pt: (g) => `Olá! ${g ? "Bem-vinda" : "Bem-vindo"} ao mundo!`,
-  fr: () => "Bonjour ! Bienvenue au monde !",
-  de: () => "Hallo! Willkommen auf der Welt!",
-  it: (g) => `Ciao! ${g ? "Benvenuta" : "Benvenuto"} al mondo!`,
-  nl: () => "Hallo! Welkom op de wereld!",
-  ru: () => "Привет! Добро пожаловать в мир!",
-  uk: () => "Привіт! Ласкаво просимо у світ!",
-  pl: () => "Cześć! Witaj na świecie!",
-  tr: () => "Merhaba! Dünyaya hoş geldin!",
-  ar: () => "مرحبا! أهلاً وسهلاً بك في العالم!",
-  fa: () => "سلام! به دنیا خوش آمدی!",
-  hi: () => "नमस्ते! दुनिया में आपका स्वागत है!",
-  ur: () => "خوش آمدید! دنیا میں خوش آمدید!",
-  bn: () => "স্বাগতম! পৃথিবীতে তোমাকে স্বাগতম!",
-  ne: () => "नमस्ते! संसारमा स्वागत छ!",
-  zh: () => "你好！欢迎来到这个世界！",
-  ja: () => "こんにちは！ようこそ、この世界へ！",
-  ko: () => "안녕! 세상에 온 걸 환영해!",
-  vi: () => "Xin chào! Chào mừng con đến với thế giới!",
-  th: () => "สวัสดีจ้ะ! ยินดีต้อนรับสู่โลก!",
-  id: () => "Halo! Selamat datang di dunia!",
-  ms: () => "Hai! Selamat datang ke dunia!",
-  fil: () => "Kumusta! Maligayang pagdating sa mundo!",
-  sw: () => "Jambo! Karibu duniani!",
-  am: () => "ሰላም! እንኳን ደህና መጣህ!",
-  he: () => "שלום! ברוך הבא לעולם!",
-  el: () => "Γεια σου! Καλώς ήρθες στον κόσμο!",
-  sv: () => "Hej! Välkommen till världen!",
-  nb: () => "Hei! Velkommen til verden!",
-  da: () => "Hej! Velkommen til verden!",
-  fi: () => "Hei! Tervetuloa maailmaan!",
-  cs: () => "Ahoj! Vítej na světě!",
-  sk: () => "Ahoj! Vitaj na svete!",
-  ro: () => "Bună! Bine ai venit pe lume!",
-  hu: () => "Szia! Üdvözlünk a világon!",
-  bg: () => "Здравей! Добре дошъл на света!",
-  sr: () => "Здраво! Добродошли на свет!",
-  hr: () => "Bok! Dobrodošli na svijet!",
-  uz: () => "Salom! Dunyoga xush kelibsiz!",
-  az: () => "Salam! Dünyaya xoş gəlmisən!",
-};
-// Welcomes in local languages for English-speaking countries
-const LOCAL_WELCOME = { GH: "Akwaaba!", NG: "Ẹ káàbọ̀! Nnọọ! Sannu!", ZA: "Sawubona! Welcome!", ZW: "Mauya! Welcome!", JM: "Wah gwaan! Welcome!" };
 // Languages written in the Latin alphabet: their voices read English well enough to give a natural accent
 const ACCENT_FROM_NATIVE = new Set(["es", "pt", "fr", "de", "it", "nl", "pl", "tr", "id", "ms", "ro", "cs", "sk", "hu", "sv", "nb", "da", "fi", "hr", "vi", "sw", "fil"]);
 
@@ -184,6 +97,7 @@ function defaultVoice() {
 let lineVoice = null; // the accent Stella uses for her lines
 let greetVoice = null; // the voice for the local hello
 let greeting = "";
+let greetSpoken = ""; // what is actually spoken for the hello (may be a phonetic spelling)
 
 if (typeof window !== "undefined" && window.speechSynthesis) {
   lineVoice = defaultVoice();
@@ -192,24 +106,36 @@ if (typeof window !== "undefined" && window.speechSynthesis) {
   };
 }
 
-// Pick Stella's accent and hello for a country. Returns the hello text (may be "").
-export function setCountryVoice(country, sex) {
+// Pick Stella's accent for a country and the voice for her hello in the chosen language.
+// language = { name, tts, greeting } from languages.js. Returns the hello text.
+export function setCountryVoice(country, language) {
   const iso2 = country?.iso2 || "";
-  const lang = LANG_OF[iso2];
-  const native = lang ? findVoice([lang === "zh" && iso2 === "HK" ? "zh-HK" : lang]) : null;
-  if (EN_ACCENT[iso2]) lineVoice = findVoice(EN_ACCENT[iso2]) || defaultVoice();
-  else if (native && ACCENT_FROM_NATIVE.has(lang)) lineVoice = native;
+  const lang = language?.tts || "";
+  const base = lang.split("-")[0];
+  const native = lang ? findVoice([lang, base]) : null;
+  if (lang.startsWith("en-")) lineVoice = findVoice([lang, ...(EN_ACCENT[iso2] || [])]) || defaultVoice();
+  else if (EN_ACCENT[iso2] && !(native && ACCENT_FROM_NATIVE.has(base))) lineVoice = findVoice(EN_ACCENT[iso2]) || defaultVoice();
+  else if (native && ACCENT_FROM_NATIVE.has(base)) lineVoice = native;
   else if (country?.region === "South Asia") lineVoice = findVoice(["en-IN"]) || defaultVoice();
   else if (country?.region === "Sub-Saharan Africa") lineVoice = findVoice(["en-NG", "en-KE", "en-ZA", "en-GH"]) || defaultVoice();
   else lineVoice = defaultVoice();
-  greeting = LOCAL_WELCOME[iso2] || (lang && GREETINGS[lang] ? GREETINGS[lang](sex === "girl") : "");
-  greetVoice = LOCAL_WELCOME[iso2] ? lineVoice : native;
+  greeting = language?.greeting || "";
+  // Best: this device has a voice for the language, so the hello is said like a native speaker.
+  // Otherwise Stella sounds it out from a phonetic spelling (or reads Latin-alphabet hellos as written).
+  const latin = /^[\p{Script=Latin}\p{P}\p{M}\s]+$/u.test(greeting);
+  if (native) {
+    greetVoice = native;
+    greetSpoken = greeting;
+  } else {
+    greetVoice = lineVoice;
+    greetSpoken = language?.say || (latin ? greeting : "");
+  }
   return greeting;
 }
 
 const cleanForSpeech = (text) => text.replace(/\p{Extended_Pictographic}|️|‍/gu, "").replace(/\s+/g, " ").trim();
 
-function say(text, voice, interrupt) {
+function say(text, voice, interrupt, { pitch = 1.35, rate = 1.0 } = {}) {
   if (muted || !text || !window.speechSynthesis) return;
   const clean = cleanForSpeech(text);
   if (!clean) return;
@@ -219,8 +145,13 @@ function say(text, voice, interrupt) {
     u.voice = voice;
     u.lang = voice.lang;
   }
-  u.pitch = 1.35; // a little higher: cartoon bird energy
-  u.rate = 1.0;
+  u.onstart = () => duck(true);
+  // When a line ends, only turn the music back up if Stella isn't already saying the next one
+  const done = () => setTimeout(() => !window.speechSynthesis.speaking && duck(false), 120);
+  u.onend = done;
+  u.onerror = done;
+  u.pitch = pitch; // Stella is a little higher: cartoon bird energy
+  u.rate = rate;
   u.volume = 0.95;
   window.speechSynthesis.speak(u);
 }
@@ -229,10 +160,36 @@ export function speak(text) {
   say(text, lineVoice, true);
 }
 
+// Other characters talk too (your crush, the interviewer), in a different voice from Stella's.
+const MALE_NAMES = /daniel|alex|fred|rishi|aaron|arthur|tom|ralph|reed|rocko|eddy|grandpa|oliver|thomas|jorge|diego|juan|luca|male|guy|david|mark|george|james|lee|nicolas|thomas/i;
+const FEMALE_NAMES = /samantha|karen|moira|tessa|veena|fiona|victoria|allison|ava|susan|zoe|flo|sandy|shelley|female|zira|aria|jenny|kate|serena|amelie|anna|paulina|monica|luciana|lekha|sara|joana|alice|ellen|melina|yuna|ting/i;
+
+function characterVoice(gender) {
+  const stella = lineVoice;
+  const lang = normLang(stella?.lang || "en-US");
+  const base = lang.split("-")[0];
+  const names = gender === "boy" ? MALE_NAMES : FEMALE_NAMES;
+  const pool = allVoices().filter((v) => v !== stella);
+  return (
+    pool.find((v) => normLang(v.lang) === lang && names.test(v.name)) ||
+    pool.find((v) => normLang(v.lang).split("-")[0] === base && names.test(v.name)) ||
+    pool.find((v) => normLang(v.lang) === lang) ||
+    pool.find((v) => normLang(v.lang).startsWith("en") && names.test(v.name)) ||
+    stella
+  );
+}
+
+export function speakAs(text, { gender = "girl", role = "crush" } = {}) {
+  const voice = characterVoice(gender);
+  const same = voice === lineVoice; // no other voice on this device: change the pitch so it still sounds different
+  const pitch = role === "boss" ? (same ? 0.8 : 0.95) : gender === "boy" ? (same ? 0.75 : 0.95) : same ? 1.1 : 1.15;
+  say(text, voice, true, { pitch, rate: role === "boss" ? 0.95 : 1.05 });
+}
+
 // The reveal: hello in the local language (if the browser has that voice), then the line in the accent.
 export function speakWithGreeting(text) {
-  if (greeting && greetVoice) {
-    say(greeting, greetVoice, true);
+  if (greetSpoken && greetVoice) {
+    say(greetSpoken, greetVoice, true);
     say(text, lineVoice, false);
   } else {
     say(text, lineVoice, true);
@@ -394,7 +351,7 @@ export function startMusic(styleName = "pop") {
   if (!a) return;
   const st = STYLES[styleName] || STYLES.pop;
   const master = a.createGain();
-  master.gain.value = 0.05;
+  master.gain.value = 0.045;
   master.connect(a.destination);
   const sixteenth = 60 / st.bpm / 4;
   let step = 0;
@@ -437,6 +394,105 @@ export function stopMusic() {
     /* ignore */
   }
   music = null;
+}
+
+/* ---------- A song from the country: Deezer's official 30-second preview, looped ---------- */
+
+let song = null;
+const SONG_VOLUME = 0.18; // background level
+const SONG_DUCKED = 0.05; // while Stella is talking
+let talking = false;
+
+// Turn the music down while Stella talks, and back up when she stops.
+function duck(quiet) {
+  talking = quiet;
+  if (song) fade(song, quiet ? SONG_DUCKED : SONG_VOLUME);
+  try {
+    if (music) music.master.gain.setTargetAtTime(quiet ? 0.015 : 0.045, ctx.currentTime, 0.15);
+  } catch {
+    /* ignore */
+  }
+}
+function fade(audio, target) {
+  clearInterval(audio._fade);
+  audio._fade = setInterval(() => {
+    const step = (target - audio.volume) * 0.35;
+    if (Math.abs(target - audio.volume) < 0.01) {
+      audio.volume = target;
+      clearInterval(audio._fade);
+    } else {
+      audio.volume = Math.min(1, Math.max(0, audio.volume + step));
+    }
+  }, 40);
+}
+// One music player for the whole game. Browsers (Safari especially) only allow sound that a tap
+// started, so we "unlock" this player during the Be born tap; the song can then start by itself
+// a few seconds later when it arrives.
+const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
+let player = null;
+let songToken = 0;
+
+export function unlockAudio() {
+  audio(); // also wakes up the sound-effects engine during the tap
+  if (!player) {
+    player = new Audio();
+    player.loop = true;
+  }
+  if (!song) {
+    player.src = SILENT;
+    player.play().catch(() => {});
+  }
+}
+
+// onBlocked: the browser still refused to start sound by itself (the player needs one tap).
+// onError: the preview link didn't load (for example it expired).
+export function playSong(track, { onBlocked, onError } = {}) {
+  stopMusic();
+  if (!player) {
+    player = new Audio();
+    player.loop = true;
+  }
+  const token = ++songToken;
+  song = player;
+  player.pause();
+  player.src = track.preview;
+  player.volume = talking ? SONG_DUCKED : SONG_VOLUME;
+  player.onerror = () => {
+    if (token !== songToken) return; // an old song we already replaced
+    console.warn("Song failed to load", { title: track.title, code: player.error?.code });
+    onError?.();
+  };
+  if (!muted) {
+    player.play().catch((err) => {
+      if (token !== songToken) return;
+      console.warn("Song didn't start", err.name);
+      if (err.name === "NotAllowedError") onBlocked?.();
+    });
+  }
+  return player;
+}
+
+export function resumeSong() {
+  return song ? song.play() : Promise.resolve();
+}
+
+// The pause/play button on the song bar. Returns true if the song is now playing.
+export function toggleSong() {
+  if (!song) return false;
+  if (song.paused) {
+    song.play().catch(() => {});
+    return true;
+  }
+  song.pause();
+  return false;
+}
+
+export function stopSong() {
+  songToken += 1;
+  if (!song) return;
+  song.pause();
+  song.onerror = null;
+  song = null;
 }
 
 let currentStyle = "pop";

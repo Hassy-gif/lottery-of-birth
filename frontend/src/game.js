@@ -157,7 +157,8 @@ export function makeLooks(seed = "", sex = "girl", region = "") {
     dress: who === "girl" && rand() < 0.45,
   });
   const you = look(sex);
-  const partner = look(rand() < 0.5 ? "girl" : "boy");
+  const partnerGender = rand() < 0.5 ? "girl" : "boy";
+  const partner = { ...look(partnerGender), gender: partnerGender };
   if (partner.shirt === you.shirt) partner.shirt = SHIRTS[(SHIRTS.indexOf(you.shirt) + 3) % SHIRTS.length];
   // Kids get a parent's skin tone; looks 6 and 7 are used for your own parents.
   const kidLooks = [...Array(8)].map((_, i) => {

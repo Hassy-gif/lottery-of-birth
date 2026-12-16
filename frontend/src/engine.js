@@ -166,14 +166,22 @@ export function* lifeScript(life) {
   const loveOdds = confess === 0 ? 0.55 : 0.25;
   if (roll("love") < loveOdds) {
     facts.partner = true;
-    yield scene("love", "💕", confess === 0 ? "They said YES!" : "They confess to YOU!", "Butterflies, long phone calls, and way too many selfies.", true, { happy: 15 });
+    yield scene("love", "💕", confess === 0 ? "They said YES!" : "They confess to YOU!", "Butterflies, long phone calls, and way too many selfies.", true, { happy: 15 }, {
+      say: [confess === 0
+        ? { who: "crush", text: "Yes! Oh my gosh, yes! I like you too!", at: 2700 }
+        : { who: "crush", text: "Um, hey... I really, really like you. Will you go out with me?", at: 2700 }],
+    });
     if (roll("heartbreak") < 0.25) {
       facts.age = 21;
       facts.partner = false;
-      yield scene("heartbreak", "💔", "Heartbreak", "They break your heart. You cry, eat a lot of ice cream… and come back stronger.", false, { happy: -15, health: -2 });
+      yield scene("heartbreak", "💔", "Heartbreak", "They break your heart. You cry, eat a lot of ice cream… and come back stronger.", false, { happy: -15, health: -2 }, {
+        say: [{ who: "crush", text: "I'm so sorry... I think we should break up.", at: 400 }],
+      });
     }
   } else if (confess === 0) {
-    yield scene("heartbreak", "💔", "Friend-zoned!", "They say 'you're like a sibling to me.' Ouch. Ice cream time.", false, { happy: -10 });
+    yield scene("heartbreak", "💔", "Friend-zoned!", "They say you're like a sibling to them. Ouch. Ice cream time.", false, { happy: -10 }, {
+      say: [{ who: "crush", text: "Aww... that's so sweet. But you're like a brother or sister to me.", at: 400 }],
+    });
   } else {
     yield scene("single", "✈️", "Main character era", "Nothing happens. You focus on yourself, your friends and your dreams.", null, { happy: 3, smarts: 3 });
   }
@@ -191,7 +199,17 @@ export function* lifeScript(life) {
     rejections
       ? `Rejected ${rejections} time${rejections > 1 ? "s" : ""}… but you keep trying and finally: HIRED! Unemployment in ${name} is about ${unemp.toFixed(1)}%.`
       : `You nailed it with ${interview} great answers! Unemployment in ${name} is about ${unemp.toFixed(1)}%.`,
-    true, { money: 10, happy: rejections ? 2 : 8 }, { rejections });
+    true, { money: 10, happy: rejections ? 2 : 8 }, {
+      rejections,
+      say: [
+        ...[...Array(rejections)].map((_, i) => ({
+          who: "boss",
+          text: ["Sorry, we chose another candidate.", "Unfortunately, the position has been filled.", "We'll keep your résumé on file.", "Not this time, sorry."][i % 4],
+          at: 600 + i * 1800,
+        })),
+        { who: "boss", text: rejections ? "Congratulations! You're hired! Welcome to the team!" : "Wow, impressive! You're hired!", at: 600 + rejections * 1800 },
+      ],
+    });
 
   facts.age = 25;
   const coins = yield { kind: "minigame", game: "coins", title: "Payday!", hint: "Tap the 💵 and 🪙 before they fall. Avoid the 🧾 bills!", age: facts.age, stats: { ...st } };
@@ -206,7 +224,9 @@ export function* lifeScript(life) {
   if (!facts.partner) {
     if (roll("meet-later") < 0.6) {
       facts.partner = true;
-      yield scene("love", "💕", "You meet someone special", "At a friend's party, you laugh at the same terrible joke. That's it. You're in love.", true, { happy: 12 });
+      yield scene("love", "💕", "You meet someone special", "At a friend's party, you laugh at the same terrible joke. That's it. You're in love.", true, { happy: 12 }, {
+        say: [{ who: "crush", text: "Haha, that joke was terrible. I love it! What's your name?", at: 2700 }],
+      });
     }
   }
   if (facts.partner) {
@@ -218,7 +238,9 @@ export function* lifeScript(life) {
     facts.married = true;
     yield scene("wedding", "💍", big === 0 ? "The party of the year!" : "A sweet little wedding",
       big === 0 ? "300 guests, a live band, and your uncle dances on a table." : "Just your favorite people, good food and lots of love.",
-      true, big === 0 ? { happy: 15, money: -12 } : { happy: 9, money: -2 });
+      true, big === 0 ? { happy: 15, money: -12 } : { happy: 9, money: -2 }, {
+        say: [{ who: "crush", text: "I do!", at: 1800 }],
+      });
 
     facts.age = 30;
     const fert = s.fertility ?? 2.3;

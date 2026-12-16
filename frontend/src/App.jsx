@@ -5,7 +5,8 @@ import Stork from "./Stork.jsx";
 import Scene, { sceneDuration } from "./Scenes.jsx";
 import MiniGame from "./MiniGame.jsx";
 import { lifeScript, lifeScore } from "./engine.js";
-import { confetti, isMuted, playRegionMusic, setCountryVoice, setMuted, sfx, speak, speakWithGreeting, startMusic } from "./effects.js";
+import { confetti, isMuted, playRegionMusic, playSong, resumeSong, setCountryVoice, toggleSong, unlockAudio, setMuted, sfx, speak, speakAs, speakWithGreeting, startMusic, stopSong } from "./effects.js";
+import { continentFor, languagesFor } from "./languages.js";
 import {
   COMPARE, INTRO_LINES, SPIN_LINES, WAKE_LINE, arrivalLine, flag, loadPassport, luckLabel, luckScore, makeLooks,
   oneIn, quip, rarity, rarityLine, stampPassport,
@@ -65,6 +66,10 @@ export default function App() {
   const [playing, setPlaying] = useState(true);
   const [rollStart, setRollStart] = useState(0);
   const [greeting, setGreeting] = useState("");
+  const [langs, setLangs] = useState([]); // languages spoken where you're born, most spoken first
+  const [langIdx, setLangIdx] = useState(0);
+  const [nowPlaying, setNowPlaying] = useState(null); // the country's song, if Deezer had one
+  const [sayLine, setSayLine] = useState(null); // what your crush or the interviewer is saying
   const [shared] = useState(() => {
     const q = new URLSearchParams(window.location.search);
     return q.get("life") && q.has("score") ? { seed: q.get("life"), score: Number(q.get("score")) || null } : null;
@@ -108,6 +113,20 @@ export default function App() {
     }
   }
 
+  // Your crush and the interviewer say their lines out loud at the right moment of the scene.
+  useEffect(() => {
+    setSayLine(null);
+    const lines = stage === "play" && beat?.kind === "scene" ? beat.event.data?.say : null;
+    if (!lines || !looks) return;
+    const timers = lines.map((l) =>
+      setTimeout(() => {
+        setSayLine(l);
+        speakAs(l.text, { gender: looks.partner.gender, role: l.who });
+      }, l.at)
+    );
+    return () => timers.forEach(clearTimeout);
+  }, [beat, beatNo, stage]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Scenes play by themselves; choices and mini-games wait for you.
   useEffect(() => {
     if (stage !== "play" || !playing || beat?.kind !== "scene") return;
@@ -116,7 +135,10 @@ export default function App() {
   }, [stage, playing, beat, beatNo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function load(url) {
+    stopSong();
+    unlockAudio(); // done during the tap, so the country's song can start by itself later
     sfx.whoosh();
+    setNowPlaying(null);
     startMusic("pop");
     setError("");
     setLife(null);
@@ -148,9 +170,49 @@ export default function App() {
     sfx.tada();
     confetti(r.key === "legendary" || r.key === "epic" ? 260 : 140);
     setPassport(stampPassport(life.country));
-    setGreeting(setCountryVoice(life.country, life.sex)); // Stella's accent + hello for this country
-    playRegionMusic(life.country.region); // music in the style of this part of the world
+    const spoken = languagesFor(life.country, life.sex);
+    setLangs(spoken);
+    setLangIdx(0);
+    setGreeting(setCountryVoice(life.country, spoken[0])); // Stella's accent + hello in the most spoken language
+    playCountrySong(life.country);
     setTimeout(() => setStage("reveal"), 500);
+  }
+
+  // A popular song from the country (Deezer preview). If a link fails, ask once more for a fresh one;
+  // if that fails too, play our own tune for the region so there's never silence.
+  async function playCountrySong(country, retry = true) {
+    const fallback = () => {
+      stopSong();
+      setNowPlaying(null);
+      playRegionMusic(country.region);
+    };
+    try {
+      const { res } = await apiFetch(`${API}/api/song/${country.iso2}`);
+      if (!res.ok) throw new Error("no song");
+      const track = await res.json();
+      setNowPlaying(track);
+      playSong(track, {
+        onBlocked: () => setNowPlaying({ ...track, blocked: true }),
+        onError: () => (retry ? playCountrySong(country, false) : fallback()),
+      });
+    } catch {
+      fallback();
+    }
+  }
+
+  function tapToPlay() {
+    resumeSong().then(() => setNowPlaying((t) => (t ? { ...t, blocked: false, paused: false } : t))).catch(() => {});
+  }
+
+  function pauseOrPlay() {
+    const playing = toggleSong();
+    setNowPlaying((t) => (t ? { ...t, paused: !playing } : t));
+  }
+
+  function pickLanguage(i) {
+    setLangIdx(i);
+    setGreeting(setCountryVoice(life.country, langs[i]));
+    sfx.click();
   }
 
   function onTick() {
@@ -217,6 +279,7 @@ export default function App() {
   // Stella reads her lines out loud (except the rotating intro lines, which change too often)
   useEffect(() => {
     if (stage === "reveal") speakWithGreeting(rarityLine(r, life.birth_chance_percent));
+    else if (stage === "play" && beat?.kind === "scene" && beat.event.data?.say) return; // a character talks instead
     else if (stage !== "intro" && stage !== "rolling") speak(line);
   }, [line, stage]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -241,6 +304,8 @@ export default function App() {
         <div className={`globe-wrap ${stage === "play" ? "hidden" : stage === "reveal" || stage === "summary" ? "small" : ""}`} style={{ "--size": `${size}px` }}>
           <Globe mode={globeMode} target={life?.country} onArrive={onArrive} onTick={onTick} size={size} />
         </div>
+
+        {nowPlaying && stage !== "intro" && stage !== "rolling" && <NowPlaying track={nowPlaying} country={life?.country} onPlay={tapToPlay} onToggle={pauseOrPlay} />}
 
         {stage === "play" && shownStats && <StatsBar stats={shownStats} fx={beat?.kind === "scene" ? beat.event.fx : null} beatNo={beatNo} />}
 
@@ -278,7 +343,19 @@ export default function App() {
             <p className="welcome">
               Welcome to <b>{life.country.name}</b> {flag(life.country.iso2)}
             </p>
-            <p className="fine">{life.country.region}</p>
+            <p className="place">🌍 {continentFor(life.country)} · {life.country.region}</p>
+            {langs.length > 0 && (
+              <label className="lang-pick">
+                🗣️ Stella speaks
+                {langs.length > 1 ? (
+                  <select value={langIdx} onChange={(e) => pickLanguage(Number(e.target.value))}>
+                    {langs.map((l, i) => <option key={l.name} value={i}>{l.name}{i === 0 ? " (most spoken)" : ""}</option>)}
+                  </select>
+                ) : (
+                  <b>{langs[0].name}</b>
+                )}
+              </label>
+            )}
             <button className="big-btn" onClick={startLife}>🎬 Start your life</button>
           </section>
         )}
@@ -295,6 +372,12 @@ export default function App() {
                 <button key={beatNo} className="scene-wrap scene-btn" onClick={() => advance()} aria-label="Next scene">
                   <Scene event={beat.event} ctx={looks} />
                   <div className="scene-title">{beat.event.icon} {beat.event.title}</div>
+                  {sayLine && (
+                    <div key={sayLine.text} className={`say-bubble say-${sayLine.who}`}>
+                      <small>{sayLine.who === "boss" ? "Interviewer" : beat.event.type === "wedding" ? "Your partner" : "Your crush"}</small>
+                      “{sayLine.text}”
+                    </div>
+                  )}
                 </button>
                 <div className="timebar">
                   <div key={beatNo} className="timebar-fill"
@@ -355,6 +438,32 @@ export default function App() {
           />
         )}
       </main>
+    </div>
+  );
+}
+
+// The country's song, with credit and a link back to Deezer.
+function NowPlaying({ track, country, onPlay, onToggle }) {
+  return (
+    <div className="now-playing">
+      {track.cover && <img src={track.cover} alt="" />}
+      {track.blocked ? (
+        <button className="np-play" onClick={onPlay}>▶ Play song</button>
+      ) : (
+        <>
+          {!track.paused && <span className="np-eq" aria-hidden="true"><i /><i /><i /></span>}
+          <button className="np-toggle" onClick={onToggle} aria-label={track.paused ? "Play song" : "Pause song"}>
+            {track.paused ? "▶" : "⏸"}
+          </button>
+        </>
+      )}
+      <span className="np-text">
+        <span className="np-title"><b>{track.title}</b> · {track.artist}</span>
+        <small>
+          {track.kind === "chart" ? `Top song in ${country?.name} right now` : track.kind === "region" ? `A hit from nearby (Deezer has no songs from ${country?.name} yet)` : `A hit from ${country?.name}`} ·{" "}
+          <a href={track.link} target="_blank" rel="noreferrer">preview via Deezer</a>
+        </small>
+      </span>
     </div>
   );
 }
