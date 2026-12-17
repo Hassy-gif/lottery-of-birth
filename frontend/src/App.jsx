@@ -542,6 +542,7 @@ function Summary({ life, result, unlocked, passport, total, challengeScore, onRo
       </div>
 
       <div className="life-stats">
+        {f.job && <div><b>{{ tech: "💻", medicine: "🩺", business: "📈", arts: "🎨" }[f.career] || "💼"}</b><small>{f.job}{f.abroad ? " (abroad)" : ""}</small></div>}
         {f.salary != null && <div><b>${f.salary.toLocaleString()}</b><small>first salary</small></div>}
         <div><b>{f.rejections}</b><small>job rejections</small></div>
         <div><b>{f.married ? "💍" : "✈️"}</b><small>{f.married ? "married" : "solo"}</small></div>

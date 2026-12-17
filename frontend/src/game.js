@@ -86,6 +86,30 @@ const QUIPS = {
     neutral: ["Not rich, but so full of love. That counts too. 💛", "A simple life, lived fully. 🌅"],
   },
   future: ["And the best chapters? Those are yours to write. ✍️"],
+  firstword: ["Did you hear that?! Record it, somebody! 🎥", "A future speech-maker, I can tell. 🗣️"],
+  bestfriend: ["Every hero needs a sidekick. 🤝", "Secret handshake: unlocked. 🙌"],
+  birthday: ["Make a wish! (Not out loud!) 🎂", "Another year, another cake. Best tradition. 🎈"],
+  hobby: {
+    good: ["Look at that talent! ✨", "Practice pays off! 🔥"],
+    neutral: ["Not the win, but still proud. 💛"],
+    bad: ["Champions lose sometimes too. Try again! 💪", "Oops! Next time. 😅"],
+  },
+  exam: {
+    good: ["A+! Your brain deserves a snack. 🧠🍪", "Nailed it! 💯"],
+    bad: ["Oof. That's what retakes are for. 😬", "Note to self: open the book BEFORE the exam. 📖"],
+  },
+  abroad: {
+    neutral: ["New country, who dis? ✈️", "Don't forget to call your mom! 📞"],
+    good: ["Bon voyage! Bring me a souvenir! 🧳"],
+  },
+  house: {
+    good: ["Home sweet home! 🏠", "Where's the housewarming party? 🎉"],
+    neutral: ["Renting = no leaky roof problems. Smart! 🏢"],
+    bad: ["House hunting is a sport. You'll win eventually. 🏡"],
+  },
+  charity: ["You're making the world better. I'm proud of you. 💛"],
+  retire: ["No more alarms! Just sunsets and naps. 🏖️"],
+  moment: ["Living your best life! 😎"],
   surprise: {
     good: ["Plot twist! A good one! 🎉", "Didn't see THAT coming! 😂", "Life said: here, have a treat. 🍬"],
     bad: ["Oof. Life happens. 😬", "Well… that's a story for later! 🙃", "Shake it off. Literally. 🕺"],

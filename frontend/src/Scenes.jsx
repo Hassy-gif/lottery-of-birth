@@ -407,6 +407,7 @@ function scene(event, ctx, arrived) {
           <Person x={255} y={182} look={grownUp(partner, 45)} pose="stand" flip />
           <rect x="200" y="132" width="110" height="12" rx="3" fill="#6d4c41" /><rect x="210" y="142" width="8" height="38" fill="#6d4c41" /><rect x="292" y="142" width="8" height="38" fill="#6d4c41" />
           <rect x="230" y="124" width="22" height="8" fill="#fff" />
+          {d.career && <Emoji x={300} y={124} e={{ tech: "💻", medicine: "🩺", business: "📈", arts: "🎨" }[d.career]} size={22} />}
           <Person x={120} y={192} look={me} pose="stand" mood={arrived ? "happy" : undefined} />
           {[...Array(n)].map((_, i) => (
             <g key={i} transform="translate(180 70) rotate(-12)">
@@ -550,6 +551,159 @@ function scene(event, ctx, arrived) {
           <Heart x={180} y={90} delay={1} /><Heart x={260} y={100} delay={1.8} />
         </>
       );
+    case "firstword":
+      return (
+        <>
+          <Sky mood="day" /><Sun /><Cloud y={40} /><Ground /><Flowers />
+          <House x={14} y={182} s={0.85} />
+          <Person x={150} y={194} look={grownUp(kidLooks[6])} pose={arrived ? "cheer" : "stand"} />
+          <Person x={262} y={194} look={grownUp(kidLooks[7])} pose={arrived ? "cheer" : "stand"} flip />
+          <Person x={206} y={194} look={me} pose="wave" />
+          <g transform="translate(206 96)">
+            <g className="pop-late">
+              <rect x="-38" y="-20" width="76" height="30" rx="12" fill="#fff" />
+              <path d="M-6 10 L0 20 L6 10Z" fill="#fff" />
+              <text y="1" fontSize="13" fontWeight="800" textAnchor="middle" fill="#2b2d42">{d.word || "Mama!"}</text>
+            </g>
+          </g>
+          <Heart x={150} y={80} delay={2.4} /><Heart x={262} y={84} delay={2.7} />
+        </>
+      );
+    case "bestfriend":
+      return (
+        <>
+          <Sky mood="day" /><Sun x={50} /><Cloud y={34} delay={-5} /><Ground /><Flowers />
+          <Tree x={320} y={186} fruit="#ff6b6b" />
+          <Person x={150} y={194} look={me} pose={walkOrStand} className="walk-to-center-l" />
+          <Person x={205} y={194} look={kid(3, age)} pose={walkOrStand} flip className="walk-to-center-r" />
+          <g className="ball-arc"><circle cx="0" cy="0" r="8" fill="#ff6b9a" stroke="#fff" strokeWidth="2" /></g>
+          <Emoji x={178} y={92} e="🤝" size={30} delay={2.6} cls="pop-late" />
+          <Heart x={160} y={110} delay={3} /><Heart x={196} y={104} delay={3.4} />
+        </>
+      );
+    case "birthday":
+      return (
+        <>
+          <Sky mood="dusk" /><Stars /><Ground color="#6fbf54" dark="#4f9a3e" /><Confetti n={18} />
+          <rect x="130" y="150" width="100" height="10" rx="3" fill="#a86b45" />
+          <rect x="140" y="158" width="6" height="28" fill="#a86b45" /><rect x="214" y="158" width="6" height="28" fill="#a86b45" />
+          <g transform="translate(180 150)">
+            <rect x="-24" y="-26" width="48" height="26" rx="4" fill="#ff9ec7" /><rect x="-24" y="-26" width="48" height="7" rx="3" fill="#fff" />
+            {[-14, -4, 6, 16].map((x) => (
+              <g key={x}><rect x={x - 1.5} y="-38" width="3" height="12" fill="#5be0ff" /><ellipse cx={x} cy="-41" rx="2.5" ry="4" fill="#ffb347" className="flicker" /></g>
+            ))}
+          </g>
+          <Person x={100} y={194} look={me} pose="cheer" />
+          <Person x={260} y={194} look={kid(1, age)} pose="cheer" flip />
+          <Person x={295} y={194} look={kid(2, age - 1)} pose="wave" flip />
+          {[[40, 70, "#ff6b9a"], [320, 60, "#5be0ff"], [70, 40, "#ffd23f"]].map(([x, y, c], i) => (
+            <g key={i} transform={`translate(${x} ${y})`}><g className="bob-slow" style={{ animationDelay: `${i * 0.4}s` }}>
+              <ellipse cx="0" cy="0" rx="12" ry="15" fill={c} /><path d="M0 15 q-4 12 2 24" stroke="#fff" strokeWidth="1.5" fill="none" />
+            </g></g>
+          ))}
+        </>
+      );
+    case "hobby": {
+      const prop = { football: "⚽", music: "🎸", art: "🎨", reading: "📚" }[d.hobby] || event.icon;
+      const won = d.win;
+      return (
+        <>
+          <Sky mood={d.win === false ? "gray" : "day"} /><Sun x={50} /><Ground /><Flowers />
+          {d.hobby === "football" && (<><rect x="300" y="120" width="5" height="64" fill="#fff" /><rect x="300" y="120" width="40" height="5" fill="#fff" /><rect x="340" y="120" width="5" height="64" fill="#fff" /></>)}
+          {d.hobby === "music" && (<><rect x="230" y="150" width="120" height="36" fill="#6c5ce7" /><path d="M230 150 h120 v-60 h-120z" fill="#2b2d42" opacity="0.4" /></>)}
+          {d.hobby === "art" && (<g transform="translate(260 186)"><path d="M-20 0 L0 -70 L20 0 M0 -70 V0" stroke="#a86b45" strokeWidth="4" /><rect x="-26" y="-70" width="52" height="40" fill="#fff" stroke="#a86b45" strokeWidth="2" /><circle cx="-8" cy="-52" r="7" fill="#ffd23f" /><path d="M-22 -36 L0 -50 L22 -36" fill="#8be36b" /></g>)}
+          {d.hobby === "reading" && (<g transform="translate(270 186)">{[0, 1, 2, 3, 4].map((i) => <rect key={i} x={-22 + (i % 2) * 4} y={-10 - i * 10} width="44" height="9" rx="2" fill={["#ff6b9a", "#5b8cff", "#ffd23f", "#8be36b", "#b46bff"][i]} />)}</g>)}
+          <Person x={150} y={194} look={me} pose={won ? "cheer" : won === false ? "stand" : "wave"} mood={won === false ? "sad" : undefined} />
+          <Emoji x={200} y={120} e={prop} size={40} cls={d.hobby === "football" ? "boing" : "bob-slow"} />
+          {won && <><Confetti n={14} /><Emoji x={150} y={70} e="🏆" size={32} delay={1.2} cls="pop-late" /></>}
+        </>
+      );
+    }
+    case "exam":
+      return (
+        <>
+          <Sky mood="office" />
+          <rect x="0" y="172" width={W} height="48" fill="#c9a27a" />
+          <rect x="40" y="30" width="80" height="54" rx="4" fill="#2f6f5e" stroke="#8d5a3b" strokeWidth="4" />
+          <text x="80" y="62" fontSize="12" fill="#fff" textAnchor="middle" fontWeight="700">EXAM</text>
+          <rect x="150" y="140" width="120" height="10" rx="3" fill="#6d4c41" /><rect x="160" y="148" width="7" height="34" fill="#6d4c41" /><rect x="253" y="148" width="7" height="34" fill="#6d4c41" />
+          <rect x="196" y="132" width="30" height="8" fill="#fff" />
+          <Person x={210} y={190} look={me} pose={good ? "cheer" : "stand"} mood={good ? "happy" : "sad"} />
+          <g transform="translate(300 90)"><g className="pop-late">
+            <circle r="26" fill={good ? "#8be36b" : "#ff8fa3"} />
+            <text y="9" fontSize="24" fontWeight="800" textAnchor="middle" fill="#fff">{good ? "A+" : "F"}</text>
+          </g></g>
+          {good ? <Confetti n={10} /> : <Emoji x={250} y={70} e="😵‍💫" delay={0.5} />}
+        </>
+      );
+    case "abroad":
+      return (
+        <>
+          <Sky mood="day" /><Sun x={320} /><Cloud y={50} /><Cloud y={90} delay={-8} s={0.7} /><Ground />
+          {/* a city skyline far away */}
+          {[[200, 60], [225, 90], [250, 70], [275, 110], [300, 80], [325, 95]].map(([x, h], i) => (
+            <rect key={i} x={x} y={182 - h} width="22" height={h} fill={["#9aa5b5", "#b8c2d0", "#8a98ad"][i % 3]} />
+          ))}
+          <Person x={110} y={194} look={me} pose="walk" className="walk-slow" hold={<rect x="-8" y="2" width="16" height="20" rx="3" fill="#e17055" />} />
+          <g className="plane"><text x="0" y="40" fontSize="30">✈️</text></g>
+          <Emoji x={160} y={110} e="🗺️" delay={1} /><Emoji x={60} y={90} e="🧳" delay={1.6} />
+        </>
+      );
+    case "house":
+      return (
+        <>
+          <Sky mood="day" /><Sun /><Cloud y={34} /><Ground /><Flowers />
+          {d.kind === 1 ? (
+            <g transform="translate(40 182)">
+              <rect x="0" y="-130" width="110" height="130" fill="#b8c2d0" />
+              {[...Array(12)].map((_, i) => <rect key={i} x={12 + (i % 3) * 32} y={-118 + Math.floor(i / 3) * 30} width="20" height="18" fill={i % 4 ? "#ffe066" : "#3d4a6b"} />)}
+            </g>
+          ) : d.kind === 2 && !d.ok ? (
+            <g transform="translate(40 182)"><rect x="0" y="-50" width="100" height="50" fill="#d9a07a" /><rect x="0" y="-50" width="100" height="6" fill="#a86b45" />{[10, 40, 70].map((x) => <rect key={x} x={x} y="-80" width="6" height="30" fill="#a86b45" />)}</g>
+          ) : (
+            <House x={40} y={182} s={1.1} />
+          )}
+          {d.kind === 0 && d.ok && (
+            <g transform="translate(170 120)"><g className="pop-late"><rect x="-26" y="-14" width="52" height="24" rx="4" fill="#e63946" /><text y="4" fontSize="12" fontWeight="800" textAnchor="middle" fill="#fff">SOLD!</text></g></g>
+          )}
+          <Person x={230} y={194} look={me} pose={good === false ? "stand" : "cheer"} mood={good === false ? "sad" : undefined}
+            hold={d.ok && d.kind !== 1 ? <text x="-6" y="4" fontSize="14">🔑</text> : undefined} />
+          {d.partner && <Person x={265} y={194} look={mate} pose="wave" flip />}
+        </>
+      );
+    case "charity":
+      return (
+        <>
+          <Sky mood="sunset" /><Sun x={300} y={70} /><Ground /><Flowers />
+          <House x={14} y={182} s={0.85} wall="#f9d56e" roof="#e17055" />
+          <Person x={150} y={194} look={me} pose="wave" />
+          {[0, 1, 2, 3].map((i) => <Person key={i} x={200 + i * 30} y={194} look={kid(i + 2, 7 + i)} pose="cheer" className="hop" />)}
+          <Heart x={150} y={90} delay={0.8} /><Heart x={230} y={80} delay={1.4} /><Heart x={290} y={96} delay={2} />
+          <Emoji x={90} y={70} e="💛" size={30} delay={1} />
+        </>
+      );
+    case "retire":
+      return (
+        <>
+          <Sky mood="sunset" /><Sun x={280} y={110} cls="setting" />
+          <rect x="0" y="150" width={W} height="40" fill="#4fb3d9" />
+          <path d={`M0 165 q20 -6 40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0`} stroke="#fff" strokeWidth="2" fill="none" opacity="0.6" className="sway" />
+          <rect x="0" y="182" width={W} height="40" fill="#f3d9a4" />
+          <g transform="translate(110 186)"><path d="M0 0 V-80" stroke="#8d5a3b" strokeWidth="4" /><path d="M-50 -70 Q0 -110 50 -70 Z" fill="#ff6b9a" /></g>
+          <rect x="130" y="168" width="70" height="8" rx="3" fill="#ffd23f" transform="rotate(-10 165 172)" />
+          <Person x={165} y={180} look={me} pose="sit" />
+          <Emoji x={230} y={160} e="🍹" size={22} />
+          <Emoji x={300} y={60} e="🕊️" cls="fly-bird" />
+        </>
+      );
+    case "moment":
+      return (
+        <>
+          <Sky mood="day" /><Sun /><Ground /><Flowers />
+          <Person x={140} y={194} look={me} pose="cheer" />
+          {(d.props || [event.icon]).map((e, i) => <Emoji key={i} x={220 + i * 40} y={140 - (i % 2) * 30} e={e} size={i === 0 ? 50 : 26} cls={i === 0 ? "boing" : "float"} delay={i * 0.5} />)}
+        </>
+      );
     case "surprise":
       return (
         <>
@@ -581,17 +735,21 @@ function scene(event, ctx, arrived) {
         <>
           <Sky mood="dusk" /><Stars /><Ground color="#6fbf54" dark="#4f9a3e" />
           <Person x={180} y={196} look={me} pose="stand" />
-          {event.options.map((o, i) => (
-            <g key={i} transform={`translate(${i === 0 ? 95 : 265} 64)`}>
-              <g className="think" style={{ animationDelay: `${i * 0.6}s` }}>
-                <ellipse cx="0" cy="0" rx="42" ry="32" fill="#fff" />
-                <text y="14" fontSize="38" textAnchor="middle">{o.emoji}</text>
+          {event.options.map((o, i) => {
+            const n = event.options.length;
+            const xs = n === 2 ? [95, 265] : n === 3 ? [70, 180, 290] : [50, 133, 227, 310];
+            const r = n > 3 ? 34 : 40;
+            return (
+              <g key={i} transform={`translate(${xs[i]} ${n === 3 && i === 1 ? 48 : 64})`}>
+                <g className="think" style={{ animationDelay: `${i * 0.5}s` }}>
+                  <ellipse cx="0" cy="0" rx={r} ry={r * 0.78} fill="#fff" />
+                  <text y="12" fontSize={n > 3 ? 30 : 36} textAnchor="middle">{o.emoji}</text>
+                </g>
               </g>
-            </g>
-          ))}
-          <circle cx="150" cy="104" r="5" fill="#fff" /><circle cx="140" cy="94" r="8" fill="#fff" />
-          <circle cx="210" cy="104" r="5" fill="#fff" /><circle cx="220" cy="94" r="8" fill="#fff" />
-          <Emoji x={180} y={64} e="❓" size={30} cls="bob-slow" />
+            );
+          })}
+          <circle cx="160" cy="108" r="5" fill="#fff" /><circle cx="200" cy="108" r="5" fill="#fff" />
+          {event.options.length === 2 && <Emoji x={180} y={64} e="❓" size={30} cls="bob-slow" />}
         </>
       );
     default:

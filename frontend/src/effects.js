@@ -74,8 +74,6 @@ const EN_ACCENT = {
   GB: ["en-GB"], IE: ["en-IE", "en-GB"], AU: ["en-AU"], NZ: ["en-NZ", "en-AU"], SG: ["en-SG"], MY: ["en-SG"],
   PH: ["en-PH"], CA: ["en-CA", "en-US"], US: ["en-US"], JM: ["en-JM", "en-GB"],
 };
-// Languages written in the Latin alphabet: their voices read English well enough to give a natural accent
-const ACCENT_FROM_NATIVE = new Set(["es", "pt", "fr", "de", "it", "nl", "pl", "tr", "id", "ms", "ro", "cs", "sk", "hu", "sv", "nb", "da", "fi", "hr", "vi", "sw", "fil"]);
 
 const normLang = (l = "") => l.replace("_", "-").toLowerCase();
 const allVoices = () => window.speechSynthesis?.getVoices() || [];
@@ -113,12 +111,12 @@ export function setCountryVoice(country, language) {
   const lang = language?.tts || "";
   const base = lang.split("-")[0];
   const native = lang ? findVoice([lang, base]) : null;
-  if (lang.startsWith("en-")) lineVoice = findVoice([lang, ...(EN_ACCENT[iso2] || [])]) || defaultVoice();
-  else if (EN_ACCENT[iso2] && !(native && ACCENT_FROM_NATIVE.has(base))) lineVoice = findVoice(EN_ACCENT[iso2]) || defaultVoice();
-  else if (native && ACCENT_FROM_NATIVE.has(base)) lineVoice = native;
-  else if (country?.region === "South Asia") lineVoice = findVoice(["en-IN"]) || defaultVoice();
-  else if (country?.region === "Sub-Saharan Africa") lineVoice = findVoice(["en-NG", "en-KE", "en-ZA", "en-GH"]) || defaultVoice();
-  else lineVoice = defaultVoice();
+  // Stella's lines are English, so she always uses an English voice: a local English accent when
+  // the device has one (Nigerian, Indian, South African...), otherwise a clear standard voice.
+  // The local language is only used for her hello.
+  const accents = lang.startsWith("en-") ? [lang, ...(EN_ACCENT[iso2] || [])] : EN_ACCENT[iso2] || [];
+  const regional = country?.region === "South Asia" ? ["en-IN"] : country?.region === "Sub-Saharan Africa" ? ["en-NG", "en-KE", "en-ZA", "en-GH"] : [];
+  lineVoice = findVoice([...accents, ...regional]) || defaultVoice();
   greeting = language?.greeting || "";
   // Best: this device has a voice for the language, so the hello is said like a native speaker.
   // Otherwise Stella sounds it out from a phonetic spelling (or reads Latin-alphabet hellos as written).
@@ -135,7 +133,7 @@ export function setCountryVoice(country, language) {
 
 const cleanForSpeech = (text) => text.replace(/\p{Extended_Pictographic}|️|‍/gu, "").replace(/\s+/g, " ").trim();
 
-function say(text, voice, interrupt, { pitch = 1.35, rate = 1.0 } = {}) {
+function say(text, voice, interrupt, { pitch = 1.15, rate = 1.0 } = {}) {
   if (muted || !text || !window.speechSynthesis) return;
   const clean = cleanForSpeech(text);
   if (!clean) return;
@@ -150,7 +148,7 @@ function say(text, voice, interrupt, { pitch = 1.35, rate = 1.0 } = {}) {
   const done = () => setTimeout(() => !window.speechSynthesis.speaking && duck(false), 120);
   u.onend = done;
   u.onerror = done;
-  u.pitch = pitch; // Stella is a little higher: cartoon bird energy
+  u.pitch = pitch; // Stella is a touch higher than normal, but still natural
   u.rate = rate;
   u.volume = 0.95;
   window.speechSynthesis.speak(u);
